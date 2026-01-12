@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CrudFramework.Core\CrudFramework.Core.csproj" />
+    <ProjectReference Include="..\CrudFramework.Ado\CrudFramework.Ado.csproj" />
+    <ProjectReference Include="..\CrudFramework.Ado.Sqlite\CrudFramework.Ado.Sqlite.csproj" />
+    <ProjectReference Include="..\CrudFramework.Wpf\CrudFramework.Wpf.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>

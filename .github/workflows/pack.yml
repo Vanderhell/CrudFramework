@@ -1,0 +1,36 @@
+name: Pack
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  pack:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Set version
+        shell: pwsh
+        run: |
+          $v = "${env:GITHUB_REF_NAME}".TrimStart('v')
+          "PACKAGE_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Restore
+        run: dotnet restore CrudFramework.sln
+
+      - name: Pack
+        run: dotnet pack CrudFramework.sln -c Release --no-restore -o artifacts /p:PackageVersion=${{ env.PACKAGE_VERSION }}
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-packages
+          path: artifacts

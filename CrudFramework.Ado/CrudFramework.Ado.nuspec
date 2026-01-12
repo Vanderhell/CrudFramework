@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package>
+  <metadata>
+    <id>CrudFramework.Ado</id>
+    <version>1.0.0</version>
+    <title>CrudFramework.Ado</title>
+    <authors>CrudFramework</authors>
+    <owners>CrudFramework</owners>
+    <description>ADO.NET backend with SQL builder and dialects for CrudFramework</description>
+    <projectUrl>https://github.com/yourusername/CrudFramework</projectUrl>
+    <licenseUrl>https://github.com/yourusername/CrudFramework/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <releaseNotes>Initial release</releaseNotes>
+    <copyright>Copyright 2024</copyright>
+    <tags>crud orm database ado</tags>
+    <dependencies>
+      <dependency id="CrudFramework.Core" version="1.0.0" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="bin\Release\netstandard2.0\CrudFramework.Ado.dll" target="lib\netstandard2.0" />
+  </files>
+</package>

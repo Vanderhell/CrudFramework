@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package>
+  <metadata>
+    <id>CrudFramework.Wpf</id>
+    <version>1.0.0</version>
+    <title>CrudFramework.Wpf</title>
+    <authors>CrudFramework</authors>
+    <owners>CrudFramework</owners>
+    <description>WPF UI binding hub, controllers, and commands for CrudFramework</description>
+    <projectUrl>https://github.com/yourusername/CrudFramework</projectUrl>
+    <licenseUrl>https://github.com/yourusername/CrudFramework/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <releaseNotes>Initial release</releaseNotes>
+    <copyright>Copyright 2024</copyright>
+    <tags>crud orm wpf ui binding</tags>
+    <dependencies>
+      <dependency id="CrudFramework.Core" version="1.0.0" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="bin\Release\net462\CrudFramework.Wpf.dll" target="lib\net462" />
+  </files>
+</package>

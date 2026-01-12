@@ -1,0 +1,32 @@
+# Build outputs
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider
+.idea/
+
+# NuGet
+*.nupkg
+*.snupkg
+
+# Test results
+TestResults/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local DB / demo artifacts
+*.db
+*.db-shm
+*.db-wal
+
+# Claude tool folder
+.claude/

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<package>
+  <metadata>
+    <id>CrudFramework.Ado.SqlServer</id>
+    <version>1.0.0</version>
+    <title>CrudFramework.Ado.SqlServer</title>
+    <authors>CrudFramework</authors>
+    <owners>CrudFramework</owners>
+    <description>SQL Server dialect and connection factory for CrudFramework ADO backend</description>
+    <projectUrl>https://github.com/yourusername/CrudFramework</projectUrl>
+    <licenseUrl>https://github.com/yourusername/CrudFramework/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <releaseNotes>Initial release</releaseNotes>
+    <copyright>Copyright 2024</copyright>
+    <tags>crud orm database sqlserver ado</tags>
+    <dependencies>
+      <dependency id="CrudFramework.Ado" version="1.0.0" />
+      <dependency id="System.Data.SqlClient" version="4.8.5" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="bin\Release\net462\CrudFramework.Ado.SqlServer.dll" target="lib\net462" />
+    <file src="bin\Release\netstandard2.0\CrudFramework.Ado.SqlServer.dll" target="lib\netstandard2.0" />
+  </files>
+</package>
