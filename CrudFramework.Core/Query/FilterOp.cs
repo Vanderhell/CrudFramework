@@ -12,6 +12,7 @@ namespace CrudFramework.Core.Query
         StartsWith,
         EndsWith,
         In,
+        Between,
         IsNull,
         IsNotNull
     }

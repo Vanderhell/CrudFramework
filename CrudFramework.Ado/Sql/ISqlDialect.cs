@@ -13,6 +13,7 @@ namespace CrudFramework.Ado.Sql
         string DeleteStatement(EntityMeta meta);
         string CountStatement(EntityMeta meta, QuerySpec spec, out List<string> paramNames);
         string MinMaxStatement(EntityMeta meta, AttrMeta column, string aggregation, QuerySpec spec, out List<string> paramNames);
+        string AggregateStatement(EntityMeta meta, AggregateRequest request, out List<string> paramNames);
         string GetLastInsertIdStatement();
     }
 }

@@ -19,8 +19,11 @@ namespace CrudFramework.Core.Services
         Task<TAgg> Max<TAgg>(Expression<Func<T, TAgg>> column, QuerySpec spec = null);
         Task<decimal> Sum(Expression<Func<T, decimal>> column, QuerySpec spec = null);
         Task<decimal> Avg(Expression<Func<T, decimal>> column, QuerySpec spec = null);
+        Task<AggregateResult> ExecuteAggregate(AggregateRequest request);
 
         Task<(bool success, CrudResult error)> TrySaveAsync(T entity);
         Task<(bool success, CrudResult error)> TryDeleteAsync(object id);
+
+        Task<Query.CompositeResult<T>> GetWithIncludes(object id, List<Query.IncludeRequest> includes);
     }
 }

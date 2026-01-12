@@ -9,48 +9,53 @@ namespace CrudFramework.Ado.Sql
 {
     public class SqlBuilder
     {
-        private readonly ISqlDialect _dialect;
+        public ISqlDialect Dialect { get; private set; }
         private readonly EntityMeta _meta;
 
         public SqlBuilder(ISqlDialect dialect, EntityMeta meta)
         {
-            _dialect = dialect;
+            Dialect = dialect;
             _meta = meta;
         }
 
         public string BuildSelect(QuerySpec spec, out List<string> paramNames)
         {
-            return _dialect.SelectStatement(_meta, spec, out paramNames);
+            return Dialect.SelectStatement(_meta, spec, out paramNames);
         }
 
         public string BuildInsert(out List<string> paramNames)
         {
-            return _dialect.InsertStatement(_meta, out paramNames);
+            return Dialect.InsertStatement(_meta, out paramNames);
         }
 
         public string BuildUpdate(out List<string> paramNames)
         {
-            return _dialect.UpdateStatement(_meta, out paramNames);
+            return Dialect.UpdateStatement(_meta, out paramNames);
         }
 
         public string BuildDelete()
         {
-            return _dialect.DeleteStatement(_meta);
+            return Dialect.DeleteStatement(_meta);
         }
 
         public string BuildCount(QuerySpec spec, out List<string> paramNames)
         {
-            return _dialect.CountStatement(_meta, spec, out paramNames);
+            return Dialect.CountStatement(_meta, spec, out paramNames);
         }
 
         public string BuildMinMax(AttrMeta column, string aggregation, QuerySpec spec, out List<string> paramNames)
         {
-            return _dialect.MinMaxStatement(_meta, column, aggregation, spec, out paramNames);
+            return Dialect.MinMaxStatement(_meta, column, aggregation, spec, out paramNames);
+        }
+
+        public string BuildAggregate(AggregateRequest request, out List<string> paramNames)
+        {
+            return Dialect.AggregateStatement(_meta, request, out paramNames);
         }
 
         public string GetLastInsertIdStatement()
         {
-            return _dialect.GetLastInsertIdStatement();
+            return Dialect.GetLastInsertIdStatement();
         }
     }
 }

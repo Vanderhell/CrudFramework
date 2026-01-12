@@ -70,6 +70,12 @@ namespace CrudFramework.Core
             return await store.Avg(column, spec);
         }
 
+        public async System.Threading.Tasks.Task<Query.AggregateResult> ExecuteAggregate<T>(Query.AggregateRequest request) where T : new()
+        {
+            var store = GetStore<T>();
+            return await store.ExecuteAggregate(request);
+        }
+
         public async System.Threading.Tasks.Task<(bool success, Results.CrudResult error)> TrySaveAsync<T>(T entity) where T : new()
         {
             var store = GetStore<T>();
@@ -80,6 +86,12 @@ namespace CrudFramework.Core
         {
             var store = GetStore<T>();
             return await store.TryDeleteAsync(id);
+        }
+
+        public async System.Threading.Tasks.Task<Query.CompositeResult<T>> GetWithIncludes<T>(object id, List<Query.IncludeRequest> includes) where T : new()
+        {
+            var store = GetStore<T>();
+            return await store.GetWithIncludes(id, includes);
         }
 
         private IEntityStore<T> GetStore<T>() where T : new()

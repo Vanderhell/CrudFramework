@@ -197,6 +197,149 @@ namespace CrudFramework.Ado
             }
         }
 
+        public async Task<AggregateResult> ExecuteAggregate(AggregateRequest request)
+        {
+            using (var conn = _connectionFactory.CreateConnection())
+            {
+                await Task.Run(() => conn.Open());
+                var sql = _sqlBuilder.BuildAggregate(request, out var paramNames);
+
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = sql;
+                    ApplyFilterParameters(cmd, paramNames, request);
+
+                    using (var reader = cmd.ExecuteReader())
+                    {
+                        // If no GROUP BY, return scalar result
+                        if (request.GroupByFields == null || request.GroupByFields.Count == 0)
+                        {
+                            if (reader.Read())
+                            {
+                                var value = reader[0];
+                                return new AggregateResult(value != DBNull.Value ? value : null);
+                            }
+                            return new AggregateResult((object)null);
+                        }
+
+                        // For GROUP BY, collect rows
+                        var rows = new List<Dictionary<string, object>>();
+                        while (reader.Read())
+                        {
+                            var row = new Dictionary<string, object>();
+                            for (int i = 0; i < reader.FieldCount; i++)
+                            {
+                                var columnName = reader.GetName(i);
+                                var value = reader[i];
+                                row[columnName] = value != DBNull.Value ? value : null;
+                            }
+                            rows.Add(row);
+                        }
+                        return new AggregateResult(rows);
+                    }
+                }
+            }
+        }
+
+        public async Task<CompositeResult<T>> GetWithIncludes(object id, List<IncludeRequest> includes)
+        {
+            // Load parent
+            var parent = await GetById(id);
+            var result = new CompositeResult<T>(parent);
+
+            if (parent == null || includes == null || includes.Count == 0)
+                return result;
+
+            using (var conn = _connectionFactory.CreateConnection())
+            {
+                await Task.Run(() => conn.Open());
+
+                foreach (var include in includes)
+                {
+                    // Build a simple SELECT * FROM ChildTable WHERE ForeignKeyField = @parentId
+                    var childTableName = include.ChildEntityType?.Name ?? include.RelationName;
+                    var fkField = include.ChildForeignKeyField;
+
+                    var quotedTable = _sqlBuilder.Dialect.QuoteIdentifier(childTableName);
+                    var quotedFkField = _sqlBuilder.Dialect.QuoteIdentifier(fkField);
+                    var sql = $"SELECT * FROM {quotedTable} WHERE {quotedFkField} = @parentId";
+
+                    if (include.Filter?.Filters.Count > 0)
+                    {
+                        // Add WHERE conditions
+                        sql += " AND ";
+                        var conditions = new List<string>();
+                        var filterIndex = 0;
+                        foreach (var filter in include.Filter.Filters)
+                        {
+                            var paramName = $"@f{filterIndex}";
+                            var quotedCol = _sqlBuilder.Dialect.QuoteIdentifier(filter.Column);
+                            if (filter.Op == FilterOp.IsNull)
+                                conditions.Add($"{quotedCol} IS NULL");
+                            else if (filter.Op == FilterOp.IsNotNull)
+                                conditions.Add($"{quotedCol} IS NOT NULL");
+                            else
+                                conditions.Add($"{quotedCol} = {paramName}");
+                            filterIndex++;
+                        }
+                        sql += string.Join(" AND ", conditions);
+                    }
+
+                    if (include.Sort?.Count > 0)
+                    {
+                        sql += " ORDER BY ";
+                        var sorts = include.Sort.Select(s => $"{_sqlBuilder.Dialect.QuoteIdentifier(s.Column)} {(s.Desc ? "DESC" : "ASC")}");
+                        sql += string.Join(", ", sorts);
+                    }
+
+                    using (var cmd = conn.CreateCommand())
+                    {
+                        cmd.CommandText = sql;
+                        var parentIdParam = cmd.CreateParameter();
+                        parentIdParam.ParameterName = "@parentId";
+                        parentIdParam.Value = id ?? DBNull.Value;
+                        cmd.Parameters.Add(parentIdParam);
+
+                        // Add filter parameters
+                        if (include.Filter?.Filters.Count > 0)
+                        {
+                            var filterIndex = 0;
+                            foreach (var filter in include.Filter.Filters)
+                            {
+                                if (filter.Op != FilterOp.IsNull && filter.Op != FilterOp.IsNotNull)
+                                {
+                                    var param = cmd.CreateParameter();
+                                    param.ParameterName = $"@f{filterIndex}";
+                                    param.Value = filter.Value ?? DBNull.Value;
+                                    cmd.Parameters.Add(param);
+                                }
+                                filterIndex++;
+                            }
+                        }
+
+                        using (var reader = cmd.ExecuteReader())
+                        {
+                            var children = new List<Dictionary<string, object>>();
+                            while (reader.Read())
+                            {
+                                var childRow = new Dictionary<string, object>();
+                                for (int i = 0; i < reader.FieldCount; i++)
+                                {
+                                    var columnName = reader.GetName(i);
+                                    var value = reader[i];
+                                    childRow[columnName] = value != DBNull.Value ? value : null;
+                                }
+                                children.Add(childRow);
+                            }
+                            result.Includes[include.RelationName ?? include.ChildEntityType?.Name] = children;
+                        }
+                    }
+                }
+            }
+
+            return result;
+        }
+
         private async Task<TAgg> AggregateFunction<TAgg>(Expression<Func<T, TAgg>> column, string aggregation, QuerySpec spec)
         {
             var attrMeta = GetAttrMetaFromExpression(column);
@@ -238,6 +381,87 @@ namespace CrudFramework.Ado
             {
                 var param = cmd.CreateParameter();
                 param.ParameterName = paramName;
+                cmd.Parameters.Add(param);
+            }
+        }
+
+        private void ApplyFilterParameters(IDbCommand cmd, List<string> paramNames, AggregateRequest request)
+        {
+            // Build a list of (filter, isSecondParam) tuples in order of parameter generation
+            var parameterMappings = new List<(Filter filter, bool isSecondParam)>();
+
+            if (request.Filter?.Filters != null)
+            {
+                foreach (var filter in request.Filter.Filters)
+                {
+                    if (filter.Op == FilterOp.IsNull || filter.Op == FilterOp.IsNotNull)
+                    {
+                        // No parameters for these
+                        continue;
+                    }
+                    else if (filter.Op == FilterOp.Between)
+                    {
+                        // Two parameters
+                        parameterMappings.Add((filter, false));
+                        parameterMappings.Add((filter, true));
+                    }
+                    else
+                    {
+                        // One parameter
+                        parameterMappings.Add((filter, false));
+                    }
+                }
+            }
+
+            if (request.Having?.Filters != null)
+            {
+                foreach (var filter in request.Having.Filters)
+                {
+                    if (filter.Op == FilterOp.IsNull || filter.Op == FilterOp.IsNotNull)
+                    {
+                        // No parameters for these
+                        continue;
+                    }
+                    else if (filter.Op == FilterOp.Between)
+                    {
+                        // Two parameters
+                        parameterMappings.Add((filter, false));
+                        parameterMappings.Add((filter, true));
+                    }
+                    else
+                    {
+                        // One parameter
+                        parameterMappings.Add((filter, false));
+                    }
+                }
+            }
+
+            for (int i = 0; i < paramNames.Count; i++)
+            {
+                var param = cmd.CreateParameter();
+                param.ParameterName = paramNames[i];
+
+                if (i < parameterMappings.Count)
+                {
+                    var (filter, isSecondParam) = parameterMappings[i];
+
+                    if (filter.Op == FilterOp.Between)
+                    {
+                        if (filter.Value is Tuple<object, object> tuple)
+                        {
+                            param.Value = (isSecondParam ? tuple.Item2 : tuple.Item1) ?? DBNull.Value;
+                        }
+                        else if (filter.Value is System.Collections.IList list && list.Count >= 2)
+                        {
+                            param.Value = (isSecondParam ? list[1] : list[0]) ?? DBNull.Value;
+                        }
+                    }
+                    else
+                    {
+                        param.Value = filter.Value ?? DBNull.Value;
+                    }
+                }
+
                 cmd.Parameters.Add(param);
             }
         }
