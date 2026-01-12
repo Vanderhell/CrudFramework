@@ -63,6 +63,12 @@ var customers = hub.For<Customer>();
 - Spec: `Spec.md`
 - Build: `BUILD.md`
 - Demo app: `CrudFramework.DemoWpf/`
+- API Extensions: `API_EXTENSIONS.md` (aggregations, filtering, includes)
+
+## Versioning
+
+Current version: **0.1.0**
+First public release.
 
 ## Development status
 

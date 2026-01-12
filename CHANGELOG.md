@@ -2,6 +2,17 @@
 
 All notable changes to CrudFramework are documented in this file.
 
+## [0.1.0] – 2026-01-12
+
+Initial public release.
+
+### Added
+- CRUD core (EF Core + SQLite + SQL Server)
+- Typed filtering with BETWEEN
+- Aggregations: COUNT, SUM, MIN, MAX, AVG
+- GROUP BY and HAVING support
+- Safe Includes (second-query pattern)
+
 ## [Unreleased]
 
 ### Added
@@ -66,3 +77,14 @@ All notable changes to CrudFramework are documented in this file.
 - No breaking changes to existing APIs
 - All features work with both SQLite and SQL Server
 - All SQL is parameterized to prevent injection
+
+
+## [0.1.0] – 2026-01-12
+Initial public release.
+
+### Added
+- CRUD core (EF Core + SQLite + SQL Server)
+- Typed filtering with BETWEEN
+- Aggregations: COUNT, SUM, MIN, MAX, AVG
+- GROUP BY and HAVING support
+- Safe Includes (second-query pattern)

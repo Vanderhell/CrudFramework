@@ -8,8 +8,11 @@
     <IsPackable Condition="'$(IsPackable)' == ''">true</IsPackable>
     <GeneratePackageOnBuild Condition="'$(GeneratePackageOnBuild)' == ''">false</GeneratePackageOnBuild>
 
+    <VersionPrefix>0.1.0</VersionPrefix>
     <PackageVersion Condition="'$(PackageVersion)' == ''">0.1.0</PackageVersion>
     <Version Condition="'$(Version)' == ''">$(PackageVersion)</Version>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
     <Authors Condition="'$(Authors)' == ''">Vanderhell</Authors>
     <Company Condition="'$(Company)' == ''">Vanderhell</Company>
     <Product Condition="'$(Product)' == ''">CrudFramework</Product>
