@@ -15,6 +15,12 @@ Initial public release.
 
 ## [Unreleased]
 
+### Fixed
+- `GetById` now selects by the configured key instead of returning the first row.
+- Query filters now bind their values in list, count, and min/max operations; count and min/max also honor filter operators.
+- Inserts now read the provider's generated identity and assign it to the entity key.
+- Added SQLite integration coverage for key lookup, filtered queries, and generated identities.
+
 ### Added
 
 #### Filtering Improvements

@@ -30,18 +30,13 @@ namespace CrudFramework.Ado
             using (var conn = _connectionFactory.CreateConnection())
             {
                 await Task.Run(() => conn.Open());
-                var sql = _sqlBuilder.BuildSelect(null, out var paramNames);
+                var spec = new QuerySpec { Filters = new List<Filter> { new Filter(_meta.Key.Column, FilterOp.Eq, id) } };
+                var sql = _sqlBuilder.BuildSelect(spec, out var paramNames);
 
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = sql;
-                    if (paramNames.Count > 0)
-                    {
-                        var param = cmd.CreateParameter();
-                        param.ParameterName = paramNames[0];
-                        param.Value = id;
-                        cmd.Parameters.Add(param);
-                    }
+                    ApplyParameters(cmd, paramNames, spec);
 
                     using (var reader = cmd.ExecuteReader())
                     {
@@ -66,7 +61,7 @@ namespace CrudFramework.Ado
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = sql;
-                    ApplyParameters(cmd, paramNames);
+                    ApplyParameters(cmd, paramNames, spec);
 
                     using (var reader = cmd.ExecuteReader())
                     {
@@ -95,6 +90,17 @@ namespace CrudFramework.Ado
                     ApplyEntityParameters(cmd, entity, paramNames);
 
                     await Task.Run(() => cmd.ExecuteNonQuery());
+
+                    if (isNew && _meta.Key != null)
+                    {
+                        cmd.CommandText = _sqlBuilder.GetLastInsertIdStatement();
+                        var generatedKey = await Task.Run(() => cmd.ExecuteScalar());
+                        if (generatedKey != null && generatedKey != DBNull.Value)
+                        {
+                            var keyType = Nullable.GetUnderlyingType(_meta.Key.ClrType) ?? _meta.Key.ClrType;
+                            _meta.Key.Property.SetValue(entity, Convert.ChangeType(generatedKey, keyType));
+                        }
+                    }
 
                     return new SaveResult<T>
                     {
@@ -139,7 +145,7 @@ namespace CrudFramework.Ado
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = sql;
-                    ApplyParameters(cmd, paramNames);
+                    ApplyParameters(cmd, paramNames, spec);
 
                     var result = await Task.Run(() => cmd.ExecuteScalar());
                     return (long)result;
@@ -352,7 +358,7 @@ namespace CrudFramework.Ado
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = sql;
-                    ApplyParameters(cmd, paramNames);
+                    ApplyParameters(cmd, paramNames, spec);
 
                     var result = await Task.Run(() => cmd.ExecuteScalar());
                     return (TAgg)Convert.ChangeType(result, typeof(TAgg));
@@ -369,18 +375,51 @@ namespace CrudFramework.Ado
                 var attr = _meta.Attrs.FirstOrDefault(a => a.Column == columnName);
                 if (attr != null && reader[i] != DBNull.Value)
                 {
-                    attr.Property.SetValue(entity, reader[i]);
+                    var value = reader[i];
+                    var targetType = Nullable.GetUnderlyingType(attr.Property.PropertyType) ?? attr.Property.PropertyType;
+                    if (!targetType.IsInstanceOfType(value))
+                    {
+                        value = targetType.IsEnum
+                            ? Enum.ToObject(targetType, value)
+                            : Convert.ChangeType(value, targetType);
+                    }
+                    attr.Property.SetValue(entity, value);
                 }
             }
             return entity;
         }
 
-        private void ApplyParameters(IDbCommand cmd, List<string> paramNames)
+        private void ApplyParameters(IDbCommand cmd, List<string> paramNames, QuerySpec spec)
         {
-            foreach (var paramName in paramNames)
+            var values = new List<object>();
+            if (spec?.Filters != null)
+            {
+                foreach (var filter in spec.Filters)
+                {
+                    if (filter.Op == FilterOp.IsNull || filter.Op == FilterOp.IsNotNull) continue;
+                    if (filter.Op == FilterOp.Between)
+                    {
+                        if (filter.Value is Tuple<object, object> tuple)
+                        {
+                            values.Add(tuple.Item1);
+                            values.Add(tuple.Item2);
+                        }
+                        else if (filter.Value is System.Collections.IList list && list.Count >= 2)
+                        {
+                            values.Add(list[0]);
+                            values.Add(list[1]);
+                        }
+                        else throw new ArgumentException("Between filters require a tuple or a list containing two values.", nameof(spec));
+                    }
+                    else values.Add(filter.Value);
+                }
+            }
+
+            for (var i = 0; i < paramNames.Count; i++)
             {
                 var param = cmd.CreateParameter();
-                param.ParameterName = paramName;
+                param.ParameterName = paramNames[i];
+                param.Value = i < values.Count ? values[i] ?? DBNull.Value : DBNull.Value;
                 cmd.Parameters.Add(param);
             }
         }

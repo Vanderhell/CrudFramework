@@ -168,9 +168,8 @@ namespace CrudFramework.Ado.SqlServer
                 var conditions = new List<string>();
                 foreach (var filter in spec.Filters)
                 {
-                    var paramName = $"@p{paramNames.Count}";
-                    paramNames.Add(paramName);
-                    conditions.Add($"{QuoteIdentifier(filter.Column)} = {paramName}");
+                    var condition = BuildFilterCondition(filter, paramNames);
+                    if (condition != null) conditions.Add(condition);
                 }
                 sb.Append(string.Join(" AND ", conditions));
             }
@@ -193,9 +192,8 @@ namespace CrudFramework.Ado.SqlServer
                 var conditions = new List<string>();
                 foreach (var filter in spec.Filters)
                 {
-                    var paramName = $"@p{paramNames.Count}";
-                    paramNames.Add(paramName);
-                    conditions.Add($"{QuoteIdentifier(filter.Column)} = {paramName}");
+                    var condition = BuildFilterCondition(filter, paramNames);
+                    if (condition != null) conditions.Add(condition);
                 }
                 sb.Append(string.Join(" AND ", conditions));
             }

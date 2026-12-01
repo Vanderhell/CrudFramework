@@ -41,6 +41,8 @@ await fw.Save(new Customer { Name = "Peter", Age = 30 });
 var list = await fw.List<Customer>();
 ```
 
+`GetById` filters by the configured key. `List`, `Count`, `Min`, and `Max` bind filter values and honor the selected filter operator, including `Between` and null checks. After an insert, `Save` assigns the generated key back to the entity (SQLite `last_insert_rowid()` / SQL Server `SCOPE_IDENTITY()`).
+
 ## WPF usage
 
 ```csharp
