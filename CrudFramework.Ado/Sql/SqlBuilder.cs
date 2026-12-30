@@ -28,6 +28,11 @@ namespace CrudFramework.Ado.Sql
             return Dialect.InsertStatement(_meta, out paramNames);
         }
 
+        public string BuildInsertWithGeneratedKey(out List<string> paramNames)
+        {
+            return BuildInsert(out paramNames) + "; " + GetLastInsertIdStatement();
+        }
+
         public string BuildUpdate(out List<string> paramNames)
         {
             return Dialect.UpdateStatement(_meta, out paramNames);

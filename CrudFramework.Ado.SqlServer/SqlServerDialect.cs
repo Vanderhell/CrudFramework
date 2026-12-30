@@ -160,7 +160,7 @@ namespace CrudFramework.Ado.SqlServer
             var sb = new StringBuilder();
             var quotedTable = QuoteIdentifier(meta.Table);
 
-            sb.Append($"SELECT COUNT(*) FROM {quotedTable}");
+            sb.Append($"SELECT COUNT_BIG(*) FROM {quotedTable}");
 
             if (spec?.Filters.Count > 0)
             {

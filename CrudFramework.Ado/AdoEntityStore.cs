@@ -82,24 +82,28 @@ namespace CrudFramework.Ado
                 await Task.Run(() => conn.Open());
 
                 var isNew = IsNewEntity(entity);
-                var sql = isNew ? _sqlBuilder.BuildInsert(out var paramNames) : _sqlBuilder.BuildUpdate(out paramNames);
+                var returnsKey = isNew && _meta.Key != null;
+                List<string> paramNames;
+                var sql = returnsKey ? _sqlBuilder.BuildInsertWithGeneratedKey(out paramNames)
+                    : isNew ? _sqlBuilder.BuildInsert(out paramNames) : _sqlBuilder.BuildUpdate(out paramNames);
 
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = sql;
                     ApplyEntityParameters(cmd, entity, paramNames);
 
-                    await Task.Run(() => cmd.ExecuteNonQuery());
-
-                    if (isNew && _meta.Key != null)
+                    if (returnsKey)
                     {
-                        cmd.CommandText = _sqlBuilder.GetLastInsertIdStatement();
                         var generatedKey = await Task.Run(() => cmd.ExecuteScalar());
                         if (generatedKey != null && generatedKey != DBNull.Value)
                         {
                             var keyType = Nullable.GetUnderlyingType(_meta.Key.ClrType) ?? _meta.Key.ClrType;
                             _meta.Key.Property.SetValue(entity, Convert.ChangeType(generatedKey, keyType));
                         }
+                    }
+                    else
+                    {
+                        await Task.Run(() => cmd.ExecuteNonQuery());
                     }
 
                     return new SaveResult<T>
@@ -148,7 +152,7 @@ namespace CrudFramework.Ado
                     ApplyParameters(cmd, paramNames, spec);
 
                     var result = await Task.Run(() => cmd.ExecuteScalar());
-                    return (long)result;
+                    return Convert.ToInt64(result);
                 }
             }
         }
@@ -270,25 +274,12 @@ namespace CrudFramework.Ado
                     var quotedFkField = _sqlBuilder.Dialect.QuoteIdentifier(fkField);
                     var sql = $"SELECT * FROM {quotedTable} WHERE {quotedFkField} = @parentId";
 
-                    if (include.Filter?.Filters.Count > 0)
+                    var filterParameters = new List<(string Name, object Value)>();
+                    if (include.Filter?.Filters?.Count > 0)
                     {
-                        // Add WHERE conditions
-                        sql += " AND ";
-                        var conditions = new List<string>();
-                        var filterIndex = 0;
-                        foreach (var filter in include.Filter.Filters)
-                        {
-                            var paramName = $"@f{filterIndex}";
-                            var quotedCol = _sqlBuilder.Dialect.QuoteIdentifier(filter.Column);
-                            if (filter.Op == FilterOp.IsNull)
-                                conditions.Add($"{quotedCol} IS NULL");
-                            else if (filter.Op == FilterOp.IsNotNull)
-                                conditions.Add($"{quotedCol} IS NOT NULL");
-                            else
-                                conditions.Add($"{quotedCol} = {paramName}");
-                            filterIndex++;
-                        }
-                        sql += string.Join(" AND ", conditions);
+                        var conditions = include.Filter.Filters
+                            .Select(filter => BuildIncludeFilter(filter, filterParameters));
+                        sql += " AND " + string.Join(" AND ", conditions);
                     }
 
                     if (include.Sort?.Count > 0)
@@ -306,21 +297,12 @@ namespace CrudFramework.Ado
                         parentIdParam.Value = id ?? DBNull.Value;
                         cmd.Parameters.Add(parentIdParam);
 
-                        // Add filter parameters
-                        if (include.Filter?.Filters.Count > 0)
+                        foreach (var value in filterParameters)
                         {
-                            var filterIndex = 0;
-                            foreach (var filter in include.Filter.Filters)
-                            {
-                                if (filter.Op != FilterOp.IsNull && filter.Op != FilterOp.IsNotNull)
-                                {
-                                    var param = cmd.CreateParameter();
-                                    param.ParameterName = $"@f{filterIndex}";
-                                    param.Value = filter.Value ?? DBNull.Value;
-                                    cmd.Parameters.Add(param);
-                                }
-                                filterIndex++;
-                            }
+                            var param = cmd.CreateParameter();
+                            param.ParameterName = value.Name;
+                            param.Value = value.Value ?? DBNull.Value;
+                            cmd.Parameters.Add(param);
                         }
 
                         using (var reader = cmd.ExecuteReader())
@@ -344,6 +326,53 @@ namespace CrudFramework.Ado
             }
 
             return result;
+        }
+
+        private string BuildIncludeFilter(Filter filter, List<(string Name, object Value)> parameters)
+        {
+            string column = _sqlBuilder.Dialect.QuoteIdentifier(filter.Column);
+            string Bind(object value)
+            {
+                string name = $"@f{parameters.Count}";
+                parameters.Add((name, value));
+                return name;
+            }
+
+            switch (filter.Op)
+            {
+                case FilterOp.IsNull: return $"{column} IS NULL";
+                case FilterOp.IsNotNull: return $"{column} IS NOT NULL";
+                case FilterOp.Eq: return $"{column} = {Bind(filter.Value)}";
+                case FilterOp.Ne: return $"{column} <> {Bind(filter.Value)}";
+                case FilterOp.Gt: return $"{column} > {Bind(filter.Value)}";
+                case FilterOp.Ge: return $"{column} >= {Bind(filter.Value)}";
+                case FilterOp.Lt: return $"{column} < {Bind(filter.Value)}";
+                case FilterOp.Le: return $"{column} <= {Bind(filter.Value)}";
+                case FilterOp.Between:
+                    if (filter.Value is Tuple<object, object> tuple)
+                        return $"{column} BETWEEN {Bind(tuple.Item1)} AND {Bind(tuple.Item2)}";
+                    if (filter.Value is System.Collections.IList range && range.Count == 2)
+                        return $"{column} BETWEEN {Bind(range[0])} AND {Bind(range[1])}";
+                    throw new ArgumentException("Between filters require two values.", nameof(filter));
+                case FilterOp.In:
+                    if (!(filter.Value is System.Collections.IEnumerable values) || filter.Value is string)
+                        throw new ArgumentException("In filters require a collection.", nameof(filter));
+                    var names = new List<string>();
+                    foreach (var value in values) names.Add(Bind(value));
+                    return names.Count == 0 ? "1 = 0" : $"{column} IN ({string.Join(", ", names)})";
+                case FilterOp.Contains:
+                case FilterOp.StartsWith:
+                case FilterOp.EndsWith:
+                    if (!(filter.Value is string text))
+                        throw new ArgumentException("Text filters require a string.", nameof(filter));
+                    var pattern = text.Replace("~", "~~").Replace("%", "~%").Replace("_", "~_")
+                                      .Replace("[", "~[").Replace("]", "~]");
+                    if (filter.Op != FilterOp.StartsWith) pattern = "%" + pattern;
+                    if (filter.Op != FilterOp.EndsWith) pattern += "%";
+                    return $"{column} LIKE {Bind(pattern)} ESCAPE '~'";
+                default:
+                    throw new NotSupportedException($"Include filter {filter.Op} is not supported.");
+            }
         }
 
         private async Task<TAgg> AggregateFunction<TAgg>(Expression<Func<T, TAgg>> column, string aggregation, QuerySpec spec)
